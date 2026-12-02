@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treino de Nado Estacionado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: placar de piscina. Lista da semana em uma coluna; cronômetro em tela cheia
+   que troca de cor por fase (azul = nadar, amarelo de raia = descanso, vermelho = tiro máximo). */
+:root{
+  --bg:#eaf2f5; --surface:#ffffff; --ink:#0c2733; --muted:#55707a; --line:#cbdbe1;
+  --accent:#0a7ea4; --accent-ink:#ffffff;
+  --work:#0b5c7d; --rest:#f2c230; --rest-ink:#2b2200; --max:#c93a27; --good:#1c8656;
+  --amber:#a86400;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#07181f; --surface:#0f2630; --ink:#e6f1f4; --muted:#8fabb5; --line:#234452;
+    --accent:#3bb4d8; --accent-ink:#04222c;
+    --work:#0b5c7d; --rest:#f2c230; --rest-ink:#2b2200; --max:#c93a27; --good:#45c48b;
+    --amber:#f0a93a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#07181f; --surface:#0f2630; --ink:#e6f1f4; --muted:#8fabb5; --line:#234452;
+  --accent:#3bb4d8; --accent-ink:#04222c;
+  --work:#0b5c7d; --rest:#f2c230; --rest-ink:#2b2200; --max:#c93a27; --good:#45c48b;
+  --amber:#f0a93a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.4;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:.01em}
+.app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+main{flex:1;padding:16px 16px 96px;display:flex;flex-direction:column;gap:16px}
+.top{padding:20px 16px 0;display:flex;flex-direction:column;gap:2px}
+.top h1{font-size:34px;line-height:1;text-transform:uppercase}
+.top p{margin:0;color:var(--muted)}
+.lane{height:6px;border-radius:3px;margin-top:10px;background:repeating-linear-gradient(90deg,var(--accent) 0 18px,var(--rest) 18px 36px)}
+
+.summary{display:flex;gap:12px}
+.tile{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile b{display:block;font-family:var(--display);font-size:32px;line-height:1;font-variant-numeric:tabular-nums}
+.tile span{color:var(--muted);font-size:14px}
+
+.days{display:flex;flex-direction:column;gap:10px}
+.day{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.day.today{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.day .dow{font-family:var(--display);font-size:22px;width:44px;text-transform:uppercase;color:var(--muted)}
+.day.today .dow{color:var(--accent)}
+.day .info{flex:1;min-width:0}
+.day .info b{display:block;font-size:17px}
+.day .info span{color:var(--muted);font-size:14px}
+.check{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;color:transparent;flex:none}
+.check.done{background:var(--good);border-color:var(--good);color:#fff}
+
+.chip{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+.chip.zone{color:var(--max)}
+.chip.eq{color:var(--muted)}
+.chip.leve{color:var(--good)} .chip.moderado{color:var(--accent)} .chip.forte{color:var(--amber)} .chip.maximo{color:var(--max)} .chip.tecnica{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+
+.back{align-self:flex-start;background:none;border:none;color:var(--accent);font-weight:600;padding:6px 0}
+.dhead{display:flex;flex-direction:column;gap:8px}
+.dhead h2{font-size:30px;line-height:1.05;text-transform:uppercase}
+.dhead p{margin:0;color:var(--muted)}
+.parts{display:flex;flex-direction:column;gap:10px;counter-reset:p}
+.part{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.part .row{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.part h3{font-size:20px}
+.part .min{font-family:var(--display);font-size:20px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.part p{margin:0;font-size:15px}
+.part .note{color:var(--muted);font-size:14px}
+.btn{display:block;width:100%;border:none;border-radius:12px;padding:16px;font-family:var(--display);font-size:24px;text-transform:uppercase;letter-spacing:.03em;background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;border:2px solid var(--line);color:var(--ink);font-size:18px;padding:12px}
+.btn.small{font-size:18px;padding:10px}
+.toggles{display:flex;gap:10px}
+.toggle{flex:1;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:10px;font-weight:600}
+.toggle[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center}
+nav.tabs div{display:flex;width:100%;max-width:560px}
+nav.tabs button{flex:1;background:none;border:none;padding:14px 4px 16px;font-weight:600;color:var(--muted);border-top:3px solid transparent}
+nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--accent)}
+
+.hist{display:flex;flex-direction:column;gap:10px}
+.hitem{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.hitem .row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.hitem .meta{color:var(--muted);font-size:14px}
+.hitem .del{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:14px;padding:4px 0;align-self:flex-start}
+.empty{color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:20px;text-align:center}
+.guide{display:flex;flex-direction:column;gap:10px}
+.guide .part ul{margin:0;padding-left:20px}
+.guide li{margin:2px 0}
+
+/* Cronômetro em tela cheia */
+.player{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;background:var(--surface);color:var(--ink)}
+.player.on{display:flex}
+.player.work{background:var(--work);color:#fff}
+.player.work.max{background:var(--max)}
+.player.rest{background:var(--rest);color:var(--rest-ink)}
+.pin{max-width:560px;width:100%;margin:0 auto;flex:1;display:flex;flex-direction:column;padding:14px 16px 18px;gap:10px;min-height:0}
+.pbar{height:8px;border-radius:4px;background:rgba(127,127,127,.35);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:currentColor}
+.ptop{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;font-size:14px}
+.ptop button{background:none;border:1.5px solid currentColor;border-radius:8px;padding:6px 12px;font-weight:600}
+.pmid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:0;text-align:center}
+.phase{font-family:var(--display);font-size:26px;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.clock{font-family:var(--display);font-weight:700;font-size:min(34vw,200px);line-height:.95;font-variant-numeric:tabular-nums}
+.plabel{font-family:var(--display);font-size:clamp(26px,8vw,40px);line-height:1.05;text-transform:uppercase;text-wrap:balance}
+.psub{font-size:17px;font-weight:600}
+.pchips{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;min-height:24px}
+.player .chip{color:inherit}
+.pnext{border-top:1.5px solid currentColor;padding-top:10px;font-size:16px;text-align:center;min-height:54px}
+.pnext b{display:block;font-size:18px}
+.pctl{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px}
+.pctl button{border:2px solid currentColor;background:transparent;border-radius:12px;padding:14px 6px;font-family:var(--display);font-size:20px;text-transform:uppercase}
+.pctl .main{background:currentColor}
+.pctl .main span{color:var(--surface)}
+.player.work .pctl .main span{color:var(--work)} .player.work.max .pctl .main span{color:var(--max)} .player.rest .pctl .main span{color:var(--rest)}
+.pextra{display:flex;gap:10px}
+.pextra button{flex:1;background:none;border:1.5px solid currentColor;border-radius:10px;padding:8px;font-weight:600;font-size:14px}
+.confirm{display:none;gap:10px;align-items:center;justify-content:space-between;font-weight:600}
+.confirm.on{display:flex}
+.confirm button{background:none;border:1.5px solid currentColor;border-radius:8px;padding:6px 12px;font-weight:600}
+
+.done{display:none;flex-direction:column;gap:14px;overflow:auto}
+.player.finish .done{display:flex}
+.player.finish .run{display:none}
+.done h2{font-size:36px;text-transform:uppercase}
+.field{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.field input,.field textarea{font:inherit;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.feel{display:flex;gap:8px}
+.feel button{flex:1;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:12px 0;font-family:var(--display);font-size:22px}
+.feel button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.hint{color:var(--muted);font-size:14px;font-weight:400;margin:0}
+@media (prefers-reduced-motion: no-preference){.pbar i{transition:width .25s linear}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Nado estacionado</h1>
+    <p>Plano de férias · 6 treinos por semana</p>
+    <div class="lane" aria-hidden="true"></div>
+  </header>
+  <main id="view"></main>
+</div>
+<nav class="tabs" aria-label="Seções"><div>
+  <button type="button" data-tab="semana">Semana</button>
+  <button type="button" data-tab="historico">Histórico</button>
+  <button type="button" data-tab="guia">Guia</button>
+</div></nav>
+
+<section class="player" id="player" aria-live="off">
+  <div class="pin run">
+    <div class="ptop">
+      <span id="pPart"></span>
+      <button type="button" id="pExit">Sair</button>
+    </div>
+    <div class="confirm" id="pConfirm">
+      <span>Sair do treino?</span>
+      <span><button type="button" id="pExitYes">Sair</button> <button type="button" id="pExitNo">Continuar</button></span>
+    </div>
+    <div class="pbar" aria-hidden="true"><i id="pBar"></i></div>
+    <div class="ptop"><span id="pElapsed"></span><span id="pLeft"></span></div>
+    <div class="pmid">
+      <div class="phase" id="pPhase"></div>
+      <div class="clock" id="pClock" role="timer">0:00</div>
+      <div class="plabel" id="pLabel"></div>
+      <div class="psub" id="pSub"></div>
+      <div class="pchips" id="pChips"></div>
+    </div>
+    <div class="pnext" id="pNext"></div>
+    <div class="pextra">
+      <button type="button" id="pSound" aria-pressed="true">Som ligado</button>
+      <button type="button" id="pVoice" aria-pressed="true">Voz ligada</button>
+      <button type="button" id="pMore">+30 s</button>
+    </div>
+    <div class="pctl">
+      <button type="button" id="pPrev">Voltar</button>
+      <button type="button" id="pPause" class="main"><span>Pausar</span></button>
+      <button type="button" id="pSkip">Pular</button>
+    </div>
+  </div>
+  <div class="pin done">
+    <h2>Treino concluído</h2>
+    <p id="dSummary" style="margin:0"></p>
+    <label class="field" for="dStrokes">Braçadas em 1 minuto no ritmo forte
+      <input id="dStrokes" type="number" inputmode="numeric" min="0" max="200" placeholder="Ex.: 42">
+      <p class="hint">Opcional. Manter o número com menos cansaço mostra que o ritmo está preservado.</p>
+    </label>
+    <div class="field">Como ele se sentiu? (1 = muito cansado, 5 = ótimo)
+      <div class="feel" id="dFeel">
+        <button type="button" data-v="1" aria-pressed="false">1</button>
+        <button type="button" data-v="2" aria-pressed="false">2</button>
+        <button type="button" data-v="3" aria-pressed="false">3</button>
+        <button type="button" data-v="4" aria-pressed="false">4</button>
+        <button type="button" data-v="5" aria-pressed="false">5</button>
+      </div>
+    </div>
+    <label class="field" for="dNote">Observações
+      <textarea id="dNote" rows="3" placeholder="Dor, técnica, o que foi difícil..."></textarea>
+    </label>
+    <button type="button" class="btn" id="dSave">Salvar no histórico</button>
+    <button type="button" class="btn ghost" id="dSkip">Fechar sem salvar</button>
+  </div>
+</section>
+
+<script>
+/* ---------- Dados dos treinos ---------- */
+var EQ={prancha:'Prancha',pe:'Pé de pato',pull:'Pullbuoy',palmar:'Palmar'};
+function pick(v,i){return typeof v==='function'?v(i):(Array.isArray(v)?v[i%v.length]:v);}
+function reps(n,w,r,label,int){var s=[];for(var i=0;i<n;i++){s.push({t:'work',d:w,label:pick(label,i),int:pick(int,i)});if(r)s.push({t:'rest',d:r});}return s;}
+function one(d,label,int){return {t:'work',d:d,label:label,int:int};}
+function warm(){return {name:'Aquecimento',equip:['prancha'],desc:'2 min leves de cada estilo e 2 min de perna.',note:'A prancha entra só nos 2 minutos de perna.',
+  steps:[one(120,'Crawl','leve'),one(120,'Costas','leve'),one(120,'Peito','leve'),one(120,'Borboleta ou só ondulação','leve'),one(120,'Perna de crawl com prancha','leve')]};}
+function solto(min,txt){return {name:'Solto',equip:[],desc:txt||'Nado bem leve, para relaxar.',steps:[one(min*60,'Nado solto','leve')]};}
+function edu4(){return {name:'Educativos dos 4 estilos',equip:['pe'],desc:'2 × 1min30 por estilo, com 30 s de descanso.',note:'Tire o pé de pato antes do peito, que fica por último.',
+  steps:reps(8,90,30,['Crawl: pegada atrasada','Crawl: 6 batidas e troca de lado','Costas: braço único','Costas: 6 batidas e troca de lado','Borboleta: braço único','Borboleta: 3 ondulações para 1 braçada','Peito: 2 pernadas para 1 braçada','Peito: 2 pernadas para 1 braçada'],'tecnica')};}
+function medley(){var s=[];for(var i=0;i<4;i++){var it=i<2?'moderado':'forte';
+  s.push(one(30,'Medley: borboleta',it),{t:'rest',d:20},one(60,'Medley: costas',it),{t:'rest',d:20},one(60,'Medley: peito',it),{t:'rest',d:20},one(60,'Medley: crawl',it),{t:'rest',d:90});}
+  return {name:'Medley',equip:[],desc:'4 voltas: 30 s borboleta, 1 min costas, 1 min peito, 1 min crawl. 20 s entre os estilos e 1min30 no fim de cada volta.',steps:s};}
+
+var DAYS=[
+ {dow:1,id:'A',title:'Crawl e costas',zone:'SP3',parts:[
+   warm(),
+   {name:'Educativos de crawl',equip:['pe'],desc:'5 × 1min30 com 30 s de descanso.',steps:reps(5,90,30,['Braço único (direito)','Braço único (esquerdo)','Pegada atrasada','Pegada atrasada','6 batidas e troca de lado'],'tecnica')},
+   {name:'Educativos de costas',equip:['pe'],desc:'5 × 1min30 com 30 s de descanso.',steps:reps(5,90,30,['Costas: braço único (direito)','Costas: braço único (esquerdo)','Costas: 6 batidas e troca de lado','Costas: 6 batidas e troca de lado','Costas: braçada dupla'],'tecnica')},
+   {name:'Tiros SP3',zone:'SP3',equip:[],desc:'8 × 15 s no máximo absoluto com 1min15 de descanso: 4 de crawl, 4 de costas.',note:'O descanso longo faz parte do treino.',steps:reps(8,15,75,function(i){return i<4?'Tiro de crawl':'Tiro de costas';},'maximo')},
+   {name:'Série de crawl',equip:[],desc:'4 × 1min30 com 1 min de descanso: 2 moderados, 2 fortes.',steps:reps(4,90,60,'Crawl',['moderado','moderado','forte','forte'])},
+   {name:'Série de costas',equip:[],desc:'4 × 1min30 com 1 min de descanso: 2 moderados, 2 fortes.',steps:reps(4,90,60,'Costas',['moderado','moderado','forte','forte'])},
+   {name:'Braçada',equip:['pull','palmar'],desc:'5 × 1 min de crawl com 1 min de descanso, braçada longa.',note:'Pare o palmar se houver dor no ombro.',steps:reps(5,60,60,'Crawl só de braço, braçada longa','moderado')},
+   {name:'Perna',equip:['prancha'],desc:'4 × 1 min com 1 min de descanso, alternando crawl e costas.',note:'Prancha só na perna de crawl.',steps:reps(4,60,60,['Perna de crawl com prancha','Perna de costas'],'moderado')},
+   solto(5)]},
+ {dow:2,id:'D',title:'Técnica leve dos 4 estilos',zone:'',parts:[
+   warm(), edu4(),
+   {name:'Nado contínuo',equip:[],desc:'4 × 4 min leves com 1 min de descanso, alternando crawl e costas.',steps:reps(4,240,60,['Crawl contínuo','Costas contínuo'],'leve')},
+   {name:'Braçada',equip:['pull'],desc:'4 × 1 min leve com 1 min de descanso. Sem palmar.',steps:reps(4,60,60,'Crawl só de braço','leve')},
+   solto(5)]},
+ {dow:3,id:'B',title:'Peito e borboleta',zone:'SP2',parts:[
+   warm(),
+   {name:'Educativos de peito',equip:['prancha'],desc:'5 × 1min30 com 30 s de descanso.',note:'Sem pé de pato na pernada de peito.',steps:reps(5,90,30,['Pernada de peito com prancha','Pernada de peito com prancha','2 pernadas para 1 braçada','2 pernadas para 1 braçada','Braçada de peito com perna de crawl'],'tecnica')},
+   {name:'Educativos de borboleta',equip:['pe','prancha'],desc:'5 × 1min30 com 30 s de descanso.',steps:reps(5,90,30,['Ondulação com prancha','Ondulação com prancha','Borboleta: braço único','Borboleta: braço único','3 ondulações para 1 braçada'],'tecnica')},
+   {name:'Série de peito',equip:[],desc:'4 × 1min30 com 1 min de descanso: 2 moderados, 2 fortes.',steps:reps(4,90,60,'Peito',['moderado','moderado','forte','forte'])},
+   {name:'Tiros SP2',zone:'SP2',equip:[],desc:'8 × 30 s quase no máximo com 1min30 de descanso: 4 de borboleta, 4 de peito.',steps:reps(8,30,90,function(i){return i<4?'Tiro de borboleta':'Tiro de peito';},'maximo')},
+   {name:'Perna',equip:['prancha','pe'],desc:'5 × 1 min com 1 min de descanso, alternando pernada de peito e ondulação.',note:'Pé de pato só na ondulação.',steps:reps(5,60,60,['Pernada de peito com prancha','Ondulação com pé de pato'],'moderado')},
+   {name:'Braçada de peito',equip:['pull'],desc:'4 × 1 min com 1 min de descanso. Sem palmar.',steps:reps(4,60,60,'Peito só de braço','moderado')},
+   solto(5,'Costas ou crawl bem leve.')]},
+ {dow:4,id:'E',title:'Pernas e braçada',zone:'SP3',parts:[
+   warm(),
+   {name:'Perna dos 4 estilos',equip:['prancha'],desc:'10 × 1 min moderado com 30 s de descanso.',steps:reps(10,60,30,['Perna de crawl','Perna de costas','Pernada de peito','Ondulação de borboleta','Perna de crawl','Perna de costas','Pernada de peito','Ondulação de borboleta','Perna de crawl','Perna de costas'],'moderado')},
+   {name:'Perna SP3',zone:'SP3',equip:['pe','prancha'],desc:'6 × 15 s de perna no máximo com 1min15 de descanso.',steps:reps(6,15,75,'Tiro de perna de crawl','maximo')},
+   {name:'Braçada',equip:['pull','palmar'],desc:'8 × 1 min de crawl moderado com 1 min de descanso.',note:'Pare o palmar se houver dor no ombro.',steps:reps(8,60,60,'Crawl só de braço','moderado')},
+   {name:'Nado com nadadeira',equip:['pe'],desc:'4 × 2 min com 1 min de descanso, alternando crawl e costas.',steps:reps(4,120,60,['Crawl com pé de pato','Costas com pé de pato'],'moderado')},
+   solto(8)]},
+ {dow:5,id:'C',title:'Medley e ritmo de prova',zone:'SP1',parts:[
+   warm(), edu4(), medley(),
+   {name:'Tiros SP1',zone:'SP1',equip:[],desc:'4 × 1 min muito forte com 2 min de descanso, no estilo principal dele.',note:'É a série mais dura da semana.',steps:reps(4,60,120,'Estilo principal, ritmo de prova','maximo')},
+   {name:'Perna',equip:['pe'],desc:'5 × 1 min com 1 min de descanso: perna de costas e ondulação.',steps:reps(5,60,60,['Perna de costas','Ondulação de borboleta'],'moderado')},
+   solto(10)]},
+ {dow:6,id:'S',title:'Tiros curtos e educativos',zone:'SP3',parts:[
+   warm(),
+   {name:'Educativos',equip:['pe'],desc:'5 × 1min30 com 30 s de descanso, nos pontos que ele mais precisa corrigir.',steps:reps(5,90,30,'Educativo à escolha','tecnica')},
+   {name:'Tiros SP3',zone:'SP3',equip:[],desc:'8 × 15 s no máximo com 1min15 de descanso, 2 de cada estilo.',steps:reps(8,15,75,['Tiro de borboleta','Tiro de borboleta','Tiro de costas','Tiro de costas','Tiro de peito','Tiro de peito','Tiro de crawl','Tiro de crawl'],'maximo')},
+   solto(10,'Nado livre.')]},
+ {dow:0,id:'L',title:'Dia livre',zone:'',parts:[]}
+];
+var DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+var INT={leve:'Leve',moderado:'Moderado',forte:'Forte',maximo:'Máximo',tecnica:'Técnica'};
+
+function partSec(p){return p.steps.reduce(function(a,s){return a+s.d;},0);}
+function daySec(d){return d.parts.reduce(function(a,p){return a+partSec(p);},0);}
+function flatten(day){var out=[{t:'prep',d:10,label:'Prepare-se',part:day.parts[0]}];
+  day.parts.forEach(function(p,pi){var works=p.steps.filter(function(s){return s.t==='work';}).length,k=0;
+    p.steps.forEach(function(s){if(s.t==='work')k++;out.push({t:s.t,d:s.d,label:s.label,int:s.int,part:p,pi:pi,k:k,of:works});});});
+  return out;}
+function fmt(sec){sec=Math.max(0,Math.round(sec));var m=Math.floor(sec/60),s=sec%60;return m+':'+(s<10?'0':'')+s;}
+function dur(sec){if(sec<60)return sec+' s';var m=Math.floor(sec/60),s=sec%60;return s?m+'min'+(s<10?'0':'')+s:m+' min';}
+
+if(typeof module!=='undefined'){module.exports={DAYS:DAYS,daySec:daySec,partSec:partSec,flatten:flatten};}
+
+/* ---------- Aplicativo ---------- */
+if(typeof document!=='undefined'){(function(){
+var $=function(id){return document.getElementById(id);};
+var view=$('view'),player=$('player');
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function load(k,def){try{var v=localStorage.getItem(k);return v===null?def:JSON.parse(v);}catch(e){return def;}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+var hist=load('nado.hist',[]),soundOn=load('nado.sound',true),voiceOn=load('nado.voice',true);
+var tab='semana',openDay=null;
+
+function weekStart(){var d=new Date();d.setHours(0,0,0,0);var back=(d.getDay()+6)%7;d.setDate(d.getDate()-back);return d.getTime();}
+function doneThisWeek(id){var ws=weekStart();return hist.some(function(h){return h.id===id&&h.ts>=ws;});}
+function eqChips(list){return list.map(function(e){return '<span class="chip eq">'+EQ[e]+'</span>';}).join('');}
+
+function renderWeek(){
+  var today=new Date().getDay(),ws=weekStart();
+  var wk=hist.filter(function(h){return h.ts>=ws;});
+  var ids={};wk.forEach(function(h){ids[h.id]=1;});
+  var mins=wk.reduce(function(a,h){return a+h.min;},0);
+  var h='<div class="summary"><div class="tile"><b>'+Object.keys(ids).length+' de 6</b><span>treinos nesta semana</span></div>'+
+        '<div class="tile"><b>'+mins+' min</b><span>na água nesta semana</span></div></div><div class="days">';
+  DAYS.forEach(function(d,i){
+    var m=Math.round(daySec(d)/60),done=doneThisWeek(d.id);
+    h+='<button type="button" class="day'+(d.dow===today?' today':'')+'" data-day="'+i+'">'+
+       '<span class="dow">'+DOW[d.dow]+'</span><span class="info"><b>'+esc(d.title)+'</b>'+
+       '<span>'+(d.parts.length?m+' min':'Sem série, só brincar na água')+(d.dow===today?' · hoje':'')+'</span></span>'+
+       (d.zone?'<span class="chip zone">'+d.zone+'</span>':'')+
+       (d.parts.length?'<span class="check'+(done?' done':'')+'" aria-label="'+(done?'Feito':'A fazer')+'">✓</span>':'')+'</button>';
+  });
+  view.innerHTML=h+'</div>';
+}
+function renderDay(){
+  var d=DAYS[openDay],m=Math.round(daySec(d)/60);
+  var h='<button type="button" class="back" id="back">‹ Semana</button><div class="dhead"><h2>'+esc(d.title)+'</h2>';
+  if(!d.parts.length){
+    view.innerHTML=h+'<p>Domingo é dia livre. Ele pode brincar na água à vontade, sem série e sem cronômetro. O descanso faz parte do treino.</p></div>';return;
+  }
+  h+='<div class="chips"><span class="chip eq">'+DOW[d.dow]+'</span><span class="chip eq">'+m+' min</span>'+(d.zone?'<span class="chip zone">'+d.zone+'</span>':'<span class="chip leve">Recuperação</span>')+'</div></div>';
+  h+='<button type="button" class="btn" id="start">Iniciar treino</button>';
+  h+='<div class="toggles"><button type="button" class="toggle" id="tSound" aria-pressed="'+soundOn+'">Som '+(soundOn?'ligado':'desligado')+'</button>'+
+     '<button type="button" class="toggle" id="tVoice" aria-pressed="'+voiceOn+'">Voz '+(voiceOn?'ligada':'desligada')+'</button></div>';
+  h+='<div class="parts">';
+  d.parts.forEach(function(p){
+    h+='<div class="part"><div class="row"><h3>'+esc(p.name)+'</h3><span class="min">'+dur(partSec(p))+'</span></div>'+
+       '<p>'+esc(p.desc)+'</p>'+(p.note?'<p class="note">'+esc(p.note)+'</p>':'')+
+       '<div class="chips">'+(p.zone?'<span class="chip zone">'+p.zone+'</span>':'')+(p.equip.length?eqChips(p.equip):'<span class="chip eq">Sem equipamento</span>')+'</div></div>';
+  });
+  h+='</div><button type="button" class="btn ghost" id="markDone">Marcar como feito sem cronômetro</button>';
+  view.innerHTML=h;
+}
+function renderHist(){
+  if(!hist.length){view.innerHTML='<div class="empty">Nenhum treino salvo ainda. Ao terminar um treino com o cronômetro, ele aparece aqui.</div><p class="hint">O histórico fica guardado neste aparelho.</p>';return;}
+  var h='<div class="hist">';
+  hist.slice().sort(function(a,b){return b.ts-a.ts;}).forEach(function(x){
+    var dt=new Date(x.ts),meta=[x.min+' min'];
+    if(x.strokes)meta.push(x.strokes+' braçadas/min');
+    if(x.feel)meta.push('sensação '+x.feel+'/5');
+    h+='<div class="hitem"><div class="row"><b>'+esc(x.title)+'</b><span class="meta">'+DOW[dt.getDay()]+' '+dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+'</span></div>'+
+       '<span class="meta">'+meta.join(' · ')+'</span>'+(x.note?'<span>'+esc(x.note)+'</span>':'')+
+       '<button type="button" class="del" data-del="'+x.ts+'">Apagar</button></div>';
+  });
+  view.innerHTML=h+'</div><p class="hint">O histórico fica guardado neste aparelho.</p>';
+}
+function renderGuide(){
+  view.innerHTML='<div class="guide">'+
+  '<div class="part"><h3>Intensidades</h3><ul><li><b>Leve:</b> conseguiria conversar.</li><li><b>Moderado:</b> respiração firme, mas controlada.</li><li><b>Forte:</b> ritmo de prova.</li><li><b>Máximo:</b> tiro, tudo o que tem.</li></ul></div>'+
+  '<div class="part"><h3>Zonas de velocidade</h3><ul><li><b>SP3, potência:</b> tiros de 15 s no máximo absoluto, com descanso bem longo. Treina a explosão.</li><li><b>SP2, produção de lactato:</b> tiros de 30 s quase no máximo. Treina nadar rápido.</li><li><b>SP1, tolerância ao lactato:</b> 1 min muito forte, com descanso longo. Treina aguentar o ritmo até o fim da prova.</li></ul><p class="note">Nos tiros, não encurte o descanso: sem ele a série vira resistência.</p></div>'+
+  '<div class="part"><h3>Cores do cronômetro</h3><ul><li><b>Azul:</b> nadando.</li><li><b>Vermelho:</b> tiro no máximo.</li><li><b>Amarelo:</b> descanso e troca de equipamento.</li></ul><p class="note">Três bipes curtos avisam o fim de cada trecho. Deixe a tela do celular ligada durante o treino.</p></div>'+
+  '<div class="part"><h3>Cuidados</h3><ul><li>Um adulto por perto o tempo todo.</li><li>Confira a fixação do elástico antes de cada treino.</li><li>Palmar pequeno, só nos trechos indicados. Pare se houver dor no ombro.</li><li>Sem pé de pato na pernada de peito e sem palmar no peito.</li><li>No costas, veja se o elástico não enrosca nas pernas.</li></ul></div>'+
+  '<div class="part"><h3>Quando trocar por descanso</h3><ul><li>Dor no ombro ou no joelho.</li><li>Cansaço que não passa de um dia para o outro.</li><li>Técnica desmanchando nos tiros.</li><li>Falta de vontade de entrar na água.</li></ul><p class="note">Nesses dias, descanse ou faça o treino de terça (técnica leve).</p></div></div>';
+}
+function render(){
+  document.querySelectorAll('nav.tabs button').forEach(function(b){if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  if(tab==='semana'){if(openDay===null)renderWeek();else renderDay();}
+  else if(tab==='historico')renderHist(); else renderGuide();
+  window.scrollTo(0,0);
+}
+document.querySelector('nav.tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;tab=b.dataset.tab;openDay=null;render();});
+view.addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.day!==undefined){openDay=+b.dataset.day;render();}
+  else if(b.id==='back'){openDay=null;render();}
+  else if(b.id==='start'){startPlayer(DAYS[openDay]);}
+  else if(b.id==='tSound'){soundOn=!soundOn;save('nado.sound',soundOn);render();}
+  else if(b.id==='tVoice'){voiceOn=!voiceOn;save('nado.voice',voiceOn);render();}
+  else if(b.id==='markDone'){var d=DAYS[openDay];addHist(d,Math.round(daySec(d)/60),'',0,'');openDay=null;render();}
+  else if(b.dataset.del){hist=hist.filter(function(x){return String(x.ts)!==b.dataset.del;});save('nado.hist',hist);render();}
+});
+function addHist(d,min,strokes,feel,note){hist.push({ts:Date.now(),id:d.id,title:d.title,min:min,strokes:strokes,feel:feel,note:note});save('nado.hist',hist);}
+
+/* ---------- Som, voz e tela ligada ---------- */
+var actx=null,wake=null;
+function initAudio(){try{if(!actx){var C=window.AudioContext||window.webkitAudioContext;if(C)actx=new C();}if(actx&&actx.state==='suspended')actx.resume();}catch(e){}}
+function beep(freq,len,when){if(!soundOn||!actx)return;try{var o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+(when||0);
+  o.type='square';o.frequency.value=freq;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.35,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+len+0.02);}catch(e){}}
+function say(txt){if(!voiceOn)return;try{if(!('speechSynthesis' in window))return;speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u);}catch(e){}}
+function buzz(p){try{if(navigator.vibrate)navigator.vibrate(p);}catch(e){}}
+function lockScreen(){try{if(navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request('screen').then(function(w){wake=w;}).catch(function(){});}catch(e){}}
+function unlockScreen(){try{if(wake){wake.release();wake=null;}}catch(e){}}
+document.addEventListener('visibilitychange',function(){if(P&&document.visibilityState==='visible')lockScreen();});
+
+/* ---------- Cronômetro guiado ---------- */
+var P=null,timer=null;
+function startPlayer(day){
+  initAudio();lockScreen();
+  var steps=flatten(day);
+  P={day:day,steps:steps,idx:0,running:true,endAt:Date.now()+steps[0].d*1000,remain:0,last:null,
+     total:steps.reduce(function(a,s){return a+s.d;},0),startTs:Date.now()};
+  player.className='player on';$('pConfirm').classList.remove('on');
+  syncToggles();cue();paint();
+  clearInterval(timer);timer=setInterval(tick,200);
+}
+function nextWork(i){for(var j=i+1;j<P.steps.length;j++)if(P.steps[j].t==='work')return P.steps[j];return null;}
+function equipText(p){return p.equip.length?p.equip.map(function(e){return EQ[e];}).join(' e '):'sem equipamento';}
+function cue(){
+  var s=P.steps[P.idx],n=nextWork(P.idx);
+  if(s.t==='work'){beep(988,0.45);buzz(300);say(s.label+'. '+INT[s.int]+'.');}
+  else if(s.t==='rest'){beep(523,0.45);buzz([150,100,150]);
+    if(n){var chg=n.part!==s.part?' Equipamento: '+equipText(n.part)+'.':'';say('Descanso. A seguir: '+n.label+'.'+chg);}else say('Descanso.');}
+  else{say('Prepare-se. Primeiro: '+(n?n.label:'')+'.');}
+}
+function paint(){
+  var s=P.steps[P.idx],n=nextWork(P.idx),cls='player on '+(s.t==='work'?'work':(s.t==='rest'?'rest':'prep'));
+  if(s.t==='work'&&s.int==='maximo')cls+=' max';
+  player.className=cls;
+  $('pPart').textContent=s.part.name+(s.t==='work'&&s.of>1?' · '+s.k+' de '+s.of:'');
+  $('pPhase').textContent=s.t==='work'?'Nadando':(s.t==='rest'?'Descanso':'Prepare-se');
+  if(s.t==='work'){
+    $('pLabel').textContent=s.label;$('pSub').textContent=dur(s.d);
+    $('pChips').innerHTML='<span class="chip">'+INT[s.int]+'</span>'+(s.part.zone?'<span class="chip">'+s.part.zone+'</span>':'')+s.part.equip.map(function(e){return '<span class="chip">'+EQ[e]+'</span>';}).join('');
+  }else{
+    $('pLabel').textContent=n?'A seguir: '+n.label:'Fim';
+    $('pSub').textContent=n?dur(n.d)+' · '+INT[n.int]:'';
+    $('pChips').innerHTML=n?(n.part.equip.length?n.part.equip.map(function(e){return '<span class="chip">'+EQ[e]+'</span>';}).join(''):'<span class="chip">Sem equipamento</span>'):'';
+  }
+  var nx=P.steps[P.idx+1];
+  if(s.t!=='work'){$('pNext').innerHTML=(n&&n.part!==s.part&&s.t==='rest')?'<b>Nova parte: '+esc(n.part.name)+'</b>Equipamento: '+esc(equipText(n.part)):(n&&n.part.note?esc(n.part.note):'');}
+  else if(!nx){$('pNext').innerHTML='<b>Último trecho</b>';}
+  else if(nx.t==='rest'){$('pNext').innerHTML='Depois: descanso de '+dur(nx.d)+(n?'<b>'+esc(n.label)+'</b>':'');}
+  else{$('pNext').innerHTML='Depois, sem parar:<b>'+esc(nx.label)+'</b>';}
+  $('pMore').style.visibility=s.t==='work'?'hidden':'visible';
+  $('pPause').firstChild.textContent=P.running?'Pausar':'Continuar';
+  paintClock();
+}
+function paintClock(){
+  var s=P.steps[P.idx],rem=P.running?(P.endAt-Date.now()):P.remain;rem=Math.max(0,rem);
+  $('pClock').textContent=fmt(Math.ceil(rem/1000));
+  var before=0;for(var i=0;i<P.idx;i++)before+=P.steps[i].d;
+  var el=Math.min(P.total,before+Math.max(0,s.d-rem/1000));
+  $('pBar').style.width=(el/P.total*100).toFixed(1)+'%';
+  $('pElapsed').textContent='Feito '+fmt(el);$('pLeft').textContent='Faltam '+fmt(P.total-el);
+}
+function tick(){
+  if(!P||!P.running)return;
+  var moved=false;
+  while(P&&Date.now()>=P.endAt){
+    if(P.idx>=P.steps.length-1){finish();return;}
+    P.idx++;P.endAt+=P.steps[P.idx].d*1000;P.last=null;moved=true;
+  }
+  if(moved){cue();paint();return;}
+  var sec=Math.ceil((P.endAt-Date.now())/1000);
+  if(sec!==P.last){P.last=sec;if(sec<=3&&sec>=1)beep(740,0.12);paintClock();}
+}
+function goto(i){P.idx=Math.max(0,Math.min(P.steps.length-1,i));P.last=null;P.remain=P.steps[P.idx].d*1000;P.endAt=Date.now()+P.remain;cue();paint();}
+function finish(){
+  clearInterval(timer);unlockScreen();
+  beep(784,0.2);beep(988,0.2,0.25);beep(1175,0.5,0.5);buzz([300,150,300]);say('Treino concluído. Parabéns!');
+  var min=Math.round(daySec(P.day)/60);
+  $('dSummary').textContent=P.day.title+' · '+min+' min de série.';
+  $('dStrokes').value='';$('dNote').value='';feel=0;paintFeel();
+  player.className='player on finish';
+}
+function closePlayer(){clearInterval(timer);unlockScreen();try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}P=null;player.className='player';render();}
+function syncToggles(){$('pSound').textContent='Som '+(soundOn?'ligado':'desligado');$('pSound').setAttribute('aria-pressed',soundOn);
+  $('pVoice').textContent='Voz '+(voiceOn?'ligada':'desligada');$('pVoice').setAttribute('aria-pressed',voiceOn);}
+$('pPause').addEventListener('click',function(){if(!P)return;initAudio();
+  if(P.running){P.remain=Math.max(0,P.endAt-Date.now());P.running=false;}else{P.endAt=Date.now()+P.remain;P.running=true;lockScreen();}paint();});
+$('pSkip').addEventListener('click',function(){if(!P)return;if(P.idx>=P.steps.length-1){finish();return;}var r=P.running;goto(P.idx+1);if(!r){P.running=false;paint();}});
+$('pPrev').addEventListener('click',function(){if(!P)return;var s=P.steps[P.idx],rem=P.running?P.endAt-Date.now():P.remain;var r=P.running;
+  goto((s.d*1000-rem)>3000?P.idx:P.idx-1);if(!r){P.running=false;paint();}});
+$('pMore').addEventListener('click',function(){if(!P)return;if(P.running)P.endAt+=30000;else P.remain+=30000;P.steps[P.idx].d+=30;P.total+=30;P.last=null;paintClock();});
+$('pSound').addEventListener('click',function(){soundOn=!soundOn;save('nado.sound',soundOn);initAudio();syncToggles();});
+$('pVoice').addEventListener('click',function(){voiceOn=!voiceOn;save('nado.voice',voiceOn);syncToggles();});
+$('pExit').addEventListener('click',function(){$('pConfirm').classList.add('on');});
+$('pExitNo').addEventListener('click',function(){$('pConfirm').classList.remove('on');});
+$('pExitYes').addEventListener('click',closePlayer);
+var feel=0;
+function paintFeel(){document.querySelectorAll('#dFeel button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.v===feel));});}
+$('dFeel').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;feel=+b.dataset.v;paintFeel();});
+$('dSave').addEventListener('click',function(){var d=P.day;addHist(d,Math.round(daySec(d)/60),parseInt($('dStrokes').value,10)||'',feel,$('dNote').value.trim());openDay=null;tab='historico';closePlayer();});
+$('dSkip').addEventListener('click',closePlayer);
+render();
+})();}
+</script>
+</body>
+</html>
